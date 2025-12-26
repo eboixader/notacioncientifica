@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRONOS: Guardianes de la Historia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Librería para generar PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* gray-900 */
+        }
+        .font-cinzel {
+            font-family: 'Cinzel', serif;
+        }
+        .mission-pin {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background-color: rgba(239, 68, 68, 0.7); /* red-500 with opacity */
+            border-radius: 50%;
+            border: 2px solid white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px 5px rgba(239, 68, 68, 0.5);
+        }
+        .mission-pin.completed {
+            background-color: rgba(34, 197, 94, 0.7); /* green-500 */
+            box-shadow: 0 0 15px 5px rgba(34, 197, 94, 0.5);
+        }
+        .mission-pin:hover {
+            transform: translate(-50%, -50%) scale(1.2);
+        }
+        .mission-pin-icon {
+            color: white;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        .backdrop-blur-md {
+            backdrop-filter: blur(12px);
+        }
+        .animate-shake {
+            animation: shake 0.5s;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translateX(-1px); }
+            20%, 80% { transform: translateX(2px); }
+            30%, 50%, 70% { transform: translateX(-4px); }
+            40%, 60% { transform: translateX(4px); }
+        }
+        .legacy-svg-container {
+            background-color: #1f2937; /* gray-800 */
+            border: 2px solid #4b5563; /* gray-600 */
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .legacy-svg-container svg {
+            width: 100%;
+            height: 100%;
+            max-height: 200px;
+        }
+    </style>
+</head>
+<body class="text-white overflow-hidden">
+
+    <!-- LOGIN & INTRO MODAL -->
+    <div id="intro-modal" class="fixed inset-0 bg-black bg-opacity-90 backdrop-blur-xl z-50 flex items-center justify-center p-4 transition-all duration-500">
+        <div class="bg-gray-800 w-full max-w-2xl rounded-2xl shadow-2xl border border-amber-400/50 p-8 text-center">
+            <h2 class="text-4xl font-cinzel text-amber-300 mb-6 text-center">ALIANZA CRONOS</h2>
+            
+            <div id="login-section">
+                <p class="text-gray-300 mb-6 text-xl">Identifícate, Agente. La historia te necesita.</p>
+                <input type="text" id="agent-name" placeholder="Código de Agente..." 
+                       class="w-full bg-gray-900 border-2 border-gray-600 rounded-lg p-4 text-xl text-center mb-6 focus:border-amber-400 focus:outline-none uppercase tracking-wider">
+                <button onclick="submitName()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-4 px-4 rounded-lg transition-colors text-xl uppercase font-cinzel tracking-widest">
+                    Acceder al Sistema
+                </button>
+            </div>
+
+            <div id="intro-story-section" class="hidden">
+                <p class="text-gray-300 mb-4 text-xl">Acceso concedido, Agente <span id="display-agent-name" class="text-amber-200 font-bold"></span>.</p>
+                <p class="text-gray-300 mb-6 text-left leading-relaxed">La organización **Olvido** está fragmentando la línea temporal atacando monumentos históricos. Tu objetivo es neutralizar las amenazas mediante la resolución de ecuaciones en notación científica.</p>
+                <p class="text-amber-200 font-bold mb-8">El futuro de nuestro legado depende de tu precisión.</p>
+                <button onclick="closeIntroModal()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-4 px-4 rounded-lg transition-colors text-lg uppercase font-cinzel">
+                    Iniciar Misión
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <div id="game-container" class="min-h-screen w-full p-4 md:p-8 flex flex-col items-center">
+        
+        <header class="w-full max-w-5xl flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="font-cinzel text-3xl md:text-5xl text-amber-300 tracking-widest">CRONOS</h1>
+                <p class="text-sm md:text-base text-gray-400 uppercase tracking-tighter">Estación de Vigilancia Temporal</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="generatePDFReport()" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm border border-gray-500 transition-all flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2zM9.5 3A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5v2z"/>
+                    </svg>
+                    Descargar Informe de Respuestas (PDF)
+                </button>
+            </div>
+        </header>
+
+        <div id="world-map-container" class="w-full max-w-5xl bg-gray-800 rounded-2xl p-4 shadow-2xl relative">
+            <div id="map" class="relative w-full aspect-[2/1] bg-cover bg-center rounded-lg border border-gray-700" style="background-image: url('https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?q=80&w=2071&auto=format&fit=crop');">
+            </div>
+        </div>
+        
+        <div class="mt-6 w-full max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+            <div class="bg-gray-800/50 p-4 rounded-xl border border-gray-700">
+                <p class="text-xs text-gray-500 uppercase font-bold mb-1">Identificación</p>
+                <p id="ui-agent-name" class="text-amber-200 font-bold tracking-wider italic">---</p>
+            </div>
+            <div class="bg-gray-800/50 p-4 rounded-xl border border-gray-700">
+                <p class="text-xs text-gray-500 uppercase font-bold mb-1">Estatus</p>
+                <p id="rank" class="text-amber-300 font-bold">Cadete</p>
+            </div>
+            <div class="bg-gray-800/50 p-4 rounded-xl border border-gray-700">
+                <p class="text-xs text-gray-500 uppercase font-bold mb-1">Monumentos Salvados</p>
+                <p id="missions-count" class="text-amber-400 text-xl font-bold">0 / 10</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MISSION MODAL -->
+    <div id="mission-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div id="mission-content" class="bg-gray-800 w-full max-w-2xl rounded-2xl shadow-2xl border border-amber-400/50 p-6 text-center transform transition-all scale-95 opacity-0">
+        </div>
+    </div>
+    
+    <!-- LEGACY MODAL -->
+    <div id="legacy-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-gray-800 w-full max-w-2xl rounded-2xl shadow-2xl border border-green-400/50 p-8 transform transition-all scale-95 opacity-0">
+            <h2 id="legacy-title" class="text-3xl font-cinzel text-green-300 mb-4 text-center"></h2>
+            <p id="legacy-text" class="text-gray-300 mb-6"></p>
+            <div id="legacy-image" class="w-full aspect-video rounded-lg legacy-svg-container mb-6"></div>
+            <a id="wiki-link" href="#" target="_blank" rel="noopener noreferrer" class="mb-4 inline-block w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 px-4 rounded-lg transition-colors text-center">
+                Investigar en Wikipedia
+            </a>
+            <button onclick="closeLegacyModal()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg transition-colors">
+                Regresar al Centro de Control
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- GAME STATE & DATA ---
+        let agentName = "";
+        let prestigePoints = 0;
+        let completedMissions = [];
+        let currentMission = null;
+        let currentAttempts = 0;
+        let actionHistory = []; // Registro de lo que se le preguntó y lo que respondió
+
+        const missions = [
+            { 
+                id: 'giza_pyramids', 
+                title: 'Las Pirámides de Giza', 
+                location: { top: '39%', left: '55%' }, 
+                icon: '1', 
+                phase1: { 
+                    text: "Calcula la **masa total de la Gran Pirámide en kg**. Hay **2.3 x 10⁶ bloques** y cada uno tiene una masa de **2.5 x 10³ kg**.", 
+                    calculation: { coefficient: 5.75, exponent: 9 }, 
+                    operation: "Multiplicación",
+                    hint: "Agente, para multiplicar en notación científica, debes multiplicar las mantisas y SUMAR los exponentes.",
+                    explanation: "Se multiplican los coeficientes (2.3 × 2.5 = 5.75) y se suman los exponentes (6 + 3 = 9)." 
+                }, 
+                phase2: { 
+                    text: "Divide la masa total entre las **5 cámaras principales** para equilibrar la presión sísmica.", 
+                    calculation: { coefficient: 1.15, exponent: 9 }, 
+                    operation: "División",
+                    hint: "Para dividir, divide los coeficientes y RESTA los exponentes (recuerda que un número entero tiene exponente cero).",
+                    explanation: "Se dividen los coeficientes (5.75 ÷ 5 = 1.15) y se restan los exponentes (9 - 0 = 9)." 
+                }, 
+                legacy: { title: "Legado de Giza", text: "La Gran Pirámide de Giza fue la estructura más alta del mundo por más de 3,800 años.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M50 10L10 90H90L50 10Z" stroke="#FBBF24" stroke-width="4"/><path d="M50 10L50 90" stroke="#FBBF24" stroke-width="2" stroke-dasharray="4 4"/><path d="M30 90L50 50L70 90" stroke="#FBBF24" stroke-width="2"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Pirámides_de_Guiza" }
+            },
+            { 
+                id: 'great_wall', 
+                title: 'La Gran Muralla China', 
+                location: { top: '35%', left: '80%' }, 
+                icon: '2', 
+                phase1: { 
+                    text: "La Muralla mide **2.12 x 10⁷ m**. ¿Cuántos ladrillos de **3.5 x 10⁻¹ m** harían falta para igualar su longitud en fila?", 
+                    calculation: { coefficient: 6.06, exponent: 7 }, 
+                    operation: "División",
+                    hint: "Ten cuidado con los signos. Para dividir, restas los exponentes: 7 - (-1).",
+                    explanation: "2.12 ÷ 3.5 ≈ 0.606. Exponentes: 7 - (-1) = 8. Resultado: 0.606 x 10⁸ -> 6.06 x 10⁷." 
+                }, 
+                phase2: { 
+                    text: "Coloca un sensor cada **5 x 10² m**. ¿Cuántos sensores necesitamos en total?", 
+                    calculation: { coefficient: 4.24, exponent: 4 }, 
+                    operation: "División",
+                    hint: "Divide la longitud total por la distancia entre sensores.",
+                    explanation: "2.12 ÷ 5 = 0.424. Exponentes: 7 - 2 = 5. Resultado: 0.424 x 10⁵ -> 4.24 x 10⁴." 
+                }, 
+                legacy: { title: "Legado de la Muralla", text: "Es un sistema de fortificaciones construido durante siglos. ¡No es visible desde la Luna a simple vista!", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 90V40H30V90" stroke="#FCA5A5" stroke-width="4"/><path d="M30 60H50V20H70V60H90" stroke="#FCA5A5" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Gran_Muralla_China" }
+            },
+            { 
+                id: 'colosseum', 
+                title: 'El Coliseo Romano', 
+                location: { top: '42%', left: '50.5%' }, 
+                icon: '3', 
+                phase1: { 
+                    text: "Multiplica los espectadores (**5.0 x 10⁴**) por las arcadas exteriores (**8.0 x 10¹**).", 
+                    calculation: { coefficient: 4, exponent: 6 }, 
+                    operation: "Multiplicación",
+                    hint: "Multiplica los números y suma los exponentes. Ajusta la mantisa si el resultado es mayor que 10.",
+                    explanation: "5.0 × 8.0 = 40. Exponentes: 4 + 1 = 5. Resultado: 40 x 10⁵ -> 4.0 x 10⁶." 
+                }, 
+                phase2: { 
+                    text: "Divide **8.8 x 10¹² julios** entre los **4** niveles para disipar la carga.", 
+                    calculation: { coefficient: 2.2, exponent: 12 }, 
+                    operation: "División",
+                    hint: "Para dividir por un número entero, solo afecta al coeficiente inicial.",
+                    explanation: "8.8 ÷ 4 = 2.2. Exponentes: 12 - 0 = 12." 
+                }, 
+                legacy: { title: "Legado de Roma", text: "El Coliseo albergaba luchas de gladiadores y naumachias (batallas navales).", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 80C20 60 40 50 50 50C60 50 80 60 80 80" stroke="#D1D5DB" stroke-width="4"/><path d="M35 80V60C35 50 40 45 50 45C60 45 65 50 65 60V80" stroke="#D1D5DB" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Coliseo_de_Roma" }
+            },
+            { 
+                id: 'chichen_itza', 
+                title: 'Chichén Itzá', 
+                location: { top: '48%', left: '22%' }, 
+                icon: '4', 
+                phase1: { 
+                    text: "Suma la energía del escudo principal (**7.5 x 10⁵ J**) y el secundario (**1.2 x 10⁴ J**).", 
+                    calculation: { coefficient: 7.62, exponent: 5 }, 
+                    operation: "Suma",
+                    hint: "Para sumar, ambos números deben tener el MISMO exponente. Convierte el menor al exponente del mayor.",
+                    explanation: "Igualamos exponentes: 1.2 x 10⁴ = 0.12 x 10⁵. Suma: 7.5 + 0.12 = 7.62." 
+                }, 
+                phase2: { 
+                    text: "Neutraliza la carga de los **3.65 x 10²** escalones si cada uno tiene **4.0 x 10²** micro-C.", 
+                    calculation: { coefficient: 1.46, exponent: 5 }, 
+                    operation: "Multiplicación",
+                    hint: "Multiplica las mantisas y suma los exponentes de las dos potencias de 10.",
+                    explanation: "3.65 × 4.0 = 14.6. Exponentes: 2 + 2 = 4. Resultado: 14.6 x 10⁴ -> 1.46 x 10⁵." 
+                }, 
+                legacy: { title: "Legado Maya", text: "La pirámide de Kukulkán es un calendario de piedra donde el sol proyecta una serpiente descendiente.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 80H80" stroke="#34D399" stroke-width="4"/><path d="M30 65H70" stroke="#34D399" stroke-width="4"/><path d="M40 50H60" stroke="#34D399" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Chichén_Itzá" }
+            },
+            { 
+                id: 'machu_picchu', 
+                title: 'Machu Picchu', 
+                location: { top: '65%', left: '26%' }, 
+                icon: '5', 
+                phase1: { 
+                    text: "Calcula el flujo de agua: **7.5 x 10²** habitantes consumiendo **2.0 x 10¹** litros cada uno.", 
+                    calculation: { coefficient: 1.5, exponent: 4 }, 
+                    operation: "Multiplicación",
+                    hint: "Multiplica 7.5 por 2.0 y suma los exponentes 2 y 1. No olvides reajustar el resultado final.",
+                    explanation: "7.5 × 2.0 = 15. Exponentes: 2 + 1 = 3. Resultado: 15 x 10³ -> 1.5 x 10⁴." 
+                }, 
+                phase2: { 
+                    text: "El acueducto mide **7.6 x 10² m**. Si hay un sensor cada **2.0 x 10⁰ m**, ¿cuántos hay?", 
+                    calculation: { coefficient: 3.8, exponent: 2 }, 
+                    operation: "División",
+                    hint: "Divide las mantisas y resta el exponente 0 del exponente 2.",
+                    explanation: "7.6 ÷ 2.0 = 3.8. Exponentes: 2 - 0 = 2." 
+                }, 
+                legacy: { title: "Legado Inca", text: "Fue una residencia real con avanzados sistemas de terrazas e ingeniería hidráulica.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 80L40 40L60 60L80 20" stroke="#84CC16" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Machu_Picchu" }
+            },
+            { id: 'eiffel_tower', title: 'Torre Eiffel', location: { top: '38%', left: '48%' }, icon: '6', phase1: { text: "Calcula el peso total del hierro: **1.8 x 10⁴** partes de **4.0 x 10² kg** cada una.", calculation: { coefficient: 7.2, exponent: 6 }, operation: "Multiplicación", hint: "Multiplica los números y suma los exponentes.", explanation: "1.8 × 4.0 = 7.2. Exponentes: 4 + 2 = 6." }, phase2: { text: "Se necesitan **5.0 x 10¹** nano-bots para cada uno de los **2.5 x 10⁶** remaches. ¿Total?", calculation: { coefficient: 1.25, exponent: 8 }, operation: "Multiplicación", hint: "Suma los exponentes y ajusta el coeficiente.", explanation: "2.5 × 5.0 = 12.5. Exponentes: 6 + 1 = 7. Resultado: 12.5 x 10⁷ -> 1.25 x 10⁸." }, legacy: { title: "Legado de Hierro", text: "Símbolo universal de París.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M50 10L30 90H70L50 10Z" stroke="#60A5FA" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Torre_Eiffel" }},
+            { id: 'taj_mahal', title: 'Taj Mahal', location: { top: '44%', left: '69%' }, icon: '7', phase1: { text: "Divide la superficie (**2.0 x 10⁴ m²**) entre el área de un dron (**5.0 x 10¹ m²**).", calculation: { coefficient: 4, exponent: 2 }, operation: "División", hint: "Divide 2 entre 5 y resta los exponentes.", explanation: "2.0 ÷ 5.0 = 0.4. Exponentes: 4 - 1 = 3. Resultado: 0.4 x 10³ -> 4.0 x 10²." }, phase2: { text: "Suma las piedras: **1.2 x 10⁵** lapislázulis y **8.0 x 10⁴** jades.", calculation: { coefficient: 2, exponent: 5 }, operation: "Suma", hint: "Iguala exponentes a 10⁵ antes de sumar.", explanation: "8.0 x 10⁴ = 0.8 x 10⁵. Suma: 1.2 + 0.8 = 2.0." }, legacy: { title: "Legado de Amor", text: "Mausoleo de mármol blanco.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M50 20C30 0 10 20 10 40C10 70 50 90 90 40" stroke="#F472B6" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Taj_Mahal" }},
+            { id: 'easter_island', title: 'Isla de Pascua', location: { top: '75%', left: '15%' }, icon: '8', phase1: { text: "Resta: Moai 'Paro' (**7.5 x 10⁴ kg**) menos fuerza de Olvido (**1.5 x 10³ kg**).", calculation: { coefficient: 7.35, exponent: 4 }, operation: "Resta", hint: "Iguala los exponentes a 4 antes de restar.", explanation: "1.5 x 10³ = 0.15 x 10⁴. Resta: 7.5 - 0.15 = 7.35." }, phase2: { text: "Mover un Moai **1.8 x 10⁴ m** a razón de **3.0 x 10¹ m/día**. ¿Días?", calculation: { coefficient: 6, exponent: 2 }, operation: "División", hint: "Divide las mantisas y resta exponentes.", explanation: "1.8 ÷ 3.0 = 0.6. Exponentes: 4 - 1 = 3. Resultado: 0.6 x 10³ -> 6.0 x 10²." }, legacy: { title: "Legado Rapa Nui", text: "Los Moai tallados entre 1250 y 1500.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="35" y="20" width="30" height="60" rx="15" stroke="#A16207" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Isla_de_Pascua" }},
+            { id: 'sydney_opera', title: 'Ópera de Sídney', location: { top: '80%', left: '90%' }, icon: '9', phase1: { text: "Divide las **1.056 x 10⁶ tejas** entre los **2.0 x 10³ bloqueos** necesarios.", calculation: { coefficient: 5.28, exponent: 2 }, operation: "División", hint: "Divide el decimal y resta los exponentes.", explanation: "1.056 ÷ 2.0 = 0.528. Exponentes: 6 - 3 = 3. Resultado: 0.528 x 10³ -> 5.28 x 10²." }, phase2: { text: "Divide la asistencia (**1.5 x 10⁶**) entre el aforo (**2.679 x 10³**).", calculation: { coefficient: 5.6, exponent: 2 }, operation: "División", hint: "Divide y resta exponentes.", explanation: "1.5 ÷ 2.679 ≈ 0.56. Exponentes: 6 - 3 = 3. Resultado: 0.56 x 10³ -> 5.6 x 10²." }, legacy: { title: "Legado Australiano", text: "Arquitectura del siglo XX.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 80C40 20 60 20 80 80" stroke="#38BDF8" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Ópera_de_Sídney" }},
+            { id: 'angkor_wat', title: 'Angkor Wat', location: { top: '55%', left: '78%' }, icon: '10', phase1: { text: "Multiplica las **5.0 x 10⁶ t de piedra** por **2.5 x 10⁻² unidades**.", calculation: { coefficient: 1.25, exponent: 5 }, operation: "Multiplicación", hint: "Suma exponentes considerando el signo negativo.", explanation: "5.0 × 2.5 = 12.5. Exponentes: 6 + (-2) = 4. Resultado: 12.5 x 10⁴ -> 1.25 x 10⁵." }, phase2: { text: "Divide el área (**1.626 x 10⁶ m²**) entre los **4.0 x 10² disruptores**.", calculation: { coefficient: 4.065, exponent: 3 }, operation: "División", hint: "Divide las mantisas y resta exponentes.", explanation: "1.626 ÷ 4.0 ≈ 0.4065. Exponentes: 6 - 2 = 4. Resultado: 0.4065 x 10⁴ -> 4.065 x 10³." }, legacy: { title: "Legado Jemer", text: "Corazón espiritual de Camboya.", svg: `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M30 90V70L50 50L70 70V90" stroke="#FCD34D" stroke-width="4"/></svg>`, wikiLink: "https://es.wikipedia.org/wiki/Angkor_Wat" }}
+        ];
+
+        // --- CORE FUNCTIONS ---
+
+        function initializeGame() {
+            updateUI();
+        }
+
+        function submitName() {
+            const input = document.getElementById('agent-name');
+            if (input.value.trim().length < 2) {
+                input.classList.add('animate-shake');
+                setTimeout(() => input.classList.remove('animate-shake'), 500);
+                return;
+            }
+            agentName = input.value.trim().toUpperCase();
+            document.getElementById('display-agent-name').textContent = agentName;
+            document.getElementById('ui-agent-name').textContent = agentName;
+            
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('intro-story-section').classList.remove('hidden');
+        }
+
+        function closeIntroModal() {
+            const modal = document.getElementById('intro-modal');
+            modal.classList.add('opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+                renderMissionPins();
+            }, 500);
+        }
+
+        function renderMissionPins() {
+            const map = document.getElementById('map');
+            if (!map) return;
+            map.innerHTML = '';
+            missions.forEach(mission => {
+                const isCompleted = completedMissions.includes(mission.id);
+                const pin = document.createElement('div');
+                pin.className = `mission-pin ${isCompleted ? 'completed' : ''}`;
+                pin.style.top = mission.location.top;
+                pin.style.left = mission.location.left;
+                pin.setAttribute('onclick', `startMission('${mission.id}')`);
+                
+                const icon = document.createElement('span');
+                icon.className = 'mission-pin-icon';
+                icon.textContent = isCompleted ? '✓' : mission.icon;
+                
+                pin.appendChild(icon);
+                map.appendChild(pin);
+            });
+        }
+
+        function startMission(missionId) {
+            currentMission = missions.find(m => m.id === missionId);
+            currentAttempts = 0;
+            showPhase(1);
+        }
+
+        function showPhase(phaseNum) {
+            const phase = phaseNum === 1 ? currentMission.phase1 : currentMission.phase2;
+            const content = document.getElementById('mission-content');
+            
+            content.innerHTML = `
+                <h2 class="text-3xl font-cinzel text-amber-300 mb-2">${currentMission.title}</h2>
+                <p class="text-xs text-amber-500 uppercase font-bold mb-4 tracking-widest">Sincronización: Fase ${phaseNum} | Op: ${phase.operation}</p>
+                <p class="text-gray-300 mb-6 text-lg">${phase.text.replace(/\*\*(.*?)\*\*/g, '<strong class="text-amber-200">$1</strong>')}</p>
+                
+                <div class="flex items-center justify-center space-x-2 mb-6">
+                    <input id="coeff-in" type="number" step="0.001" class="bg-gray-900 border-2 border-gray-600 rounded-lg p-4 w-32 text-center text-xl font-bold focus:border-amber-400 focus:outline-none" placeholder="a">
+                    <span class="text-2xl font-bold text-gray-500">× 10</span>
+                    <input id="exp-in" type="number" class="bg-gray-900 border-2 border-gray-600 rounded-lg p-4 w-24 text-center text-xl font-bold focus:border-amber-400 focus:outline-none" placeholder="n">
+                </div>
+                
+                <div id="feedback" class="mb-4 h-auto min-h-[40px]"></div>
+
+                <div class="flex gap-4">
+                    <button onclick="closeMissionModal()" class="flex-1 bg-gray-700 hover:bg-gray-600 py-3 rounded-lg font-bold transition-all uppercase text-xs">Abortar</button>
+                    <button id="btn-submit" onclick="checkAnswer(${phaseNum})" class="flex-1 bg-amber-600 hover:bg-amber-700 py-3 rounded-lg font-bold transition-all uppercase text-xs">Transmitir Código</button>
+                </div>
+            `;
+            
+            document.getElementById('mission-modal').classList.remove('hidden');
+            setTimeout(() => content.classList.remove('scale-95', 'opacity-0'), 10);
+        }
+
+        function checkAnswer(phaseNum) {
+            const coeffInput = document.getElementById('coeff-in');
+            const expInput = document.getElementById('exp-in');
+            const userCoeffRaw = coeffInput.value;
+            const userExpRaw = expInput.value;
+            const coeff = parseFloat(userCoeffRaw);
+            const exp = parseInt(userExpRaw);
+            const feedback = document.getElementById('feedback');
+            
+            const phase = phaseNum === 1 ? currentMission.phase1 : currentMission.phase2;
+            const isCorrect = Math.abs(coeff - phase.calculation.coefficient) < 0.05 && exp === phase.calculation.exponent;
+
+            // REGISTRAMOS LA ACCIÓN PARA EL INFORME
+            actionHistory.push({
+                mission: currentMission.title,
+                phase: phaseNum,
+                question: phase.text.replace(/\*\*(.*?)\*\*/g, '$1'),
+                answer: `${userCoeffRaw || '0'} x 10^${userExpRaw || '0'}`,
+                correct: isCorrect,
+                timestamp: new Date().toLocaleTimeString()
+            });
+
+            if (isCorrect) {
+                feedback.innerHTML = '<p class="text-green-400 font-bold text-xl text-center">✓ SEÑAL ESTABILIZADA</p>';
+                prestigePoints += (phaseNum === 1 ? 50 : 100);
+                updateUI();
+                
+                setTimeout(() => {
+                    currentAttempts = 0;
+                    if (phaseNum === 1) showPhase(2);
+                    else finishMission();
+                }, 1500);
+            } else {
+                currentAttempts++;
+                coeffInput.classList.add('animate-shake');
+                expInput.classList.add('animate-shake');
+                setTimeout(() => {
+                    coeffInput.classList.remove('animate-shake');
+                    expInput.classList.remove('animate-shake');
+                }, 500);
+
+                if (currentAttempts === 1) {
+                    feedback.innerHTML = `
+                        <div class="bg-blue-900/40 p-3 rounded-lg border border-blue-500/50 text-left">
+                            <p class="text-blue-300 font-bold mb-1 uppercase text-xs">Asistente de Encriptación:</p>
+                            <p class="text-sm text-gray-200 leading-tight">${phase.hint}</p>
+                        </div>
+                    `;
+                } else {
+                    feedback.innerHTML = `
+                        <div class="bg-red-900/40 p-3 rounded-lg border border-red-500/50 text-left">
+                            <p class="text-red-300 font-bold mb-1 uppercase text-xs">Fallo Crítico - Protocolo de Rescate:</p>
+                            <p class="text-xs text-red-200/80 mb-2 font-bold">Respuesta Automática: ${phase.calculation.coefficient} × 10<sup>${phase.calculation.exponent}</sup></p>
+                            <p class="text-xs text-gray-300 italic">${phase.explanation}</p>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        function finishMission() {
+            if (!completedMissions.includes(currentMission.id)) {
+                completedMissions.push(currentMission.id);
+            }
+            closeMissionModal();
+            renderMissionPins();
+            updateUI();
+            
+            const legacy = document.getElementById('legacy-modal');
+            document.getElementById('legacy-title').textContent = currentMission.legacy.title;
+            document.getElementById('legacy-text').textContent = currentMission.legacy.text;
+            document.getElementById('legacy-image').innerHTML = currentMission.legacy.svg;
+            document.getElementById('wiki-link').href = currentMission.legacy.wikiLink;
+            
+            legacy.classList.remove('hidden');
+            setTimeout(() => legacy.querySelector('.bg-gray-800').classList.remove('scale-95', 'opacity-0'), 10);
+        }
+
+        function updateUI() {
+            const missionsEl = document.getElementById('missions-count');
+            const rankEl = document.getElementById('rank');
+            if (missionsEl) missionsEl.textContent = `${completedMissions.length} / 10`;
+            
+            let rank = "Cadete";
+            if (prestigePoints >= 1000) rank = "Maestro del Tiempo";
+            else if (prestigePoints >= 400) rank = "Guardián Experto";
+            else if (prestigePoints >= 150) rank = "Agente de Campo";
+            if (rankEl) rankEl.textContent = rank;
+        }
+
+        function closeMissionModal() {
+            const content = document.getElementById('mission-content');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => document.getElementById('mission-modal').classList.add('hidden'), 300);
+        }
+
+        function closeLegacyModal() {
+            const content = document.querySelector('#legacy-modal .bg-gray-800');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => document.getElementById('legacy-modal').classList.add('hidden'), 300);
+        }
+
+        // --- PDF GENERATOR (MEJORADO CON HISTORIAL) ---
+        function generatePDFReport() {
+            if (!window.jspdf) return;
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const date = new Date().toLocaleDateString();
+            const time = new Date().toLocaleTimeString();
+            const rank = document.getElementById('rank').textContent;
+
+            // Header corporativo
+            doc.setFillColor(17, 24, 39);
+            doc.rect(0, 0, 210, 45, 'F');
+            doc.setTextColor(251, 191, 36);
+            doc.setFont("Helvetica", "bold");
+            doc.setFontSize(24);
+            doc.text("ALIANZA CRONOS", 20, 25);
+            doc.setFontSize(12);
+            doc.setTextColor(200, 200, 200);
+            doc.text("INFORME ANALÍTICO DE OPERACIONES TEMPORALES", 20, 35);
+            
+            // Perfil
+            doc.setTextColor(40, 40, 40);
+            doc.setFontSize(10);
+            doc.text(`FECHA: ${date} | ${time}`, 140, 55);
+            
+            doc.setFontSize(14);
+            doc.setFont("Helvetica", "bold");
+            doc.text("1. IDENTIFICACIÓN DEL AGENTE", 20, 65);
+            doc.line(20, 67, 190, 67);
+            
+            doc.setFontSize(11);
+            doc.setFont("Helvetica", "normal");
+            doc.text(`CÓDIGO: ${agentName || 'AGENTE_S_N'}`, 25, 75);
+            doc.text(`RANGO ALCANZADO: ${rank}`, 25, 82);
+            doc.text(`MISIONES COMPLETADAS: ${completedMissions.length} / 10`, 25, 89);
+
+            // Registro de actividad
+            doc.setFontSize(14);
+            doc.setFont("Helvetica", "bold");
+            doc.text("2. REGISTRO DE TRANSMISIONES (DIÁLOGO)", 20, 105);
+            doc.line(20, 107, 190, 107);
+
+            let y = 115;
+            if (actionHistory.length === 0) {
+                doc.setFontSize(10);
+                doc.setFont("Helvetica", "italic");
+                doc.text("No se han registrado transmisiones en esta sesión.", 25, y);
+            } else {
+                actionHistory.forEach((entry, index) => {
+                    // Verificamos espacio en página
+                    if (y > 260) {
+                        doc.addPage();
+                        y = 20;
+                    }
+
+                    doc.setFontSize(9);
+                    doc.setFont("Helvetica", "bold");
+                    doc.setTextColor(0, 0, 0);
+                    doc.text(`[T-${index+1}] ${entry.mission} - FASE ${entry.phase}`, 25, y);
+                    y += 5;
+
+                    doc.setFont("Helvetica", "italic");
+                    doc.setTextColor(80, 80, 80);
+                    const qLines = doc.splitTextToSize(`PREGUNTA: ${entry.question}`, 160);
+                    doc.text(qLines, 30, y);
+                    y += (qLines.length * 5);
+
+                    doc.setFont("Helvetica", "bold");
+                    if (entry.correct) {
+                        doc.setTextColor(0, 128, 0);
+                        doc.text(`AGENTE DICE: "${entry.answer}" -> [SEÑAL CORRECTA]`, 30, y);
+                    } else {
+                        doc.setTextColor(200, 0, 0);
+                        doc.text(`AGENTE DICE: "${entry.answer}" -> [ERROR DE CÁLCULO]`, 30, y);
+                    }
+                    
+                    y += 10;
+                    doc.setTextColor(0, 0, 0);
+                });
+            }
+
+            // Footer
+            doc.setFontSize(9);
+            doc.setTextColor(150, 150, 150);
+            doc.text("Validado por el sistema de control de la Fundación Flors.", 20, 285);
+            doc.text("PROHIBIDA SU DIVULGACIÓN A ORGANIZACIÓN OLVIDO.", 120, 285);
+
+            doc.save(`INFORME_CRONOS_${agentName || 'Agente'}.pdf`);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeGame();
+        });
+    </script>
+</body>
+</html>
